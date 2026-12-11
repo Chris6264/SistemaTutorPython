@@ -1,6 +1,4 @@
 class LevelProgressionManager:
-    """Administra la progresión del alumno mediante puntuaciones difusas."""
-
     NIVELES = ("basico", "intermedio", "avanzado")
 
     def __init__(self):
@@ -10,11 +8,6 @@ class LevelProgressionManager:
         self.ejercicios_por_etapa = 2
 
     def registrar_resultado(self, puntuacion: float, emocion: str | None = None) -> dict:
-        """Registra el resultado de un ejercicio.
-
-        La emoción ya influye en la puntuación (la calcula FuzzyLevelEvaluator);
-        aquí solo se guarda para mostrarla en el veredicto.
-        """
         if not 0 <= puntuacion <= 100:
             raise ValueError("La puntuación debe estar entre 0 y 100.")
 
