@@ -1,19 +1,21 @@
 
 from PySide6.QtWidgets import QMainWindow, QHBoxLayout, QVBoxLayout, QWidget, QInputDialog
+from tutoria.gui.components import CameraWidget
 from tutoria.gui.components.CustomTextEdit import CustomTextEdit
 from tutoria.gui.components.code_editor.CodeEditor import CodeEditor
 from tutoria.gui.components.CustomButton import CustomButton
 from tutoria.gui.components.CustomCounter import CustomCounter
 from tutoria.gui.components.ChatBotChat import ChatBotChat
+from tutoria.gui.components.CameraWidget import CameraWidget
 from tutoria.gui.components.DigitalChronometer import DigitalChronometer
 from tutoria.gui.components.ResultDialog import ResultDialog
-from tutoria.tutor_agent.agent.TutorAgent import preguntar
-from tutoria.tutor_agent.prompts.TutorPrompt import MENSAJE_INICIO
-from tutoria.tutor_agent.threads.StreamWorker import StreamWorker
-from tutoria.tutor_agent.threads.ReviewWorker import ReviewWorker
+from tutoria.services.tutor_agent.agent.TutorAgent import preguntar
+from tutoria.services.tutor_agent.prompts.TutorPrompt import MENSAJE_INICIO
+from tutoria.services.tutor_agent.threads.StreamWorker import StreamWorker
+from tutoria.services.tutor_agent.threads.ReviewWorker import ReviewWorker
 from tutoria.services.fuzzy_system.FuzzyLevelEvaluator import FuzzyLevelEvaluator
 from tutoria.services.fuzzy_system.LevelProgressionManager import LevelProgressionManager
-from tutoria.tutor_agent.agent.TutorAgent import configurar_nivel
+from tutoria.services.tutor_agent.agent.TutorAgent import configurar_nivel
 from contextlib import redirect_stdout
 from uuid import uuid4
 
@@ -47,6 +49,7 @@ class MainWindow(QMainWindow):
         self.nivel_actual_agente = "basico"
         self.thread_id = uuid4().hex
         self.siguiente_problema_pendiente = False
+        self.camera = CameraWidget()
         self.code_editor = CodeEditor()
         help_button = CustomButton("Help")
         compile_button = CustomButton("Compilar")
@@ -86,6 +89,7 @@ class MainWindow(QMainWindow):
 
         principal_layout.addLayout(left_layout,2)
         principal_layout.addLayout(right_layout,2)
+        principal_layout.addWidget(self.camera)
 
         container = QWidget()
         container.setLayout(principal_layout)
@@ -261,6 +265,10 @@ class MainWindow(QMainWindow):
         minutos, segundos = map(int, tiempo.split(":"))
         tiempo_minutos = minutos + segundos / 60
 
+
+        monitor = self.camera.monitor
+        distribucion = monitor.distribucion() if monitor.muestras >= 10 else None
+
         self.result_dialog.mostrar_estadisticas(
             tiempo, errores, ayudas
         )
@@ -269,11 +277,18 @@ class MainWindow(QMainWindow):
             resultado = self.fuzzy_evaluator.evaluar(
                 tiempo_minutos=tiempo_minutos,
                 errores=errores,
-                ayudas=ayudas
+                ayudas=ayudas,
+                emocion=distribucion                       # NUEVO
             )
 
             progresion = self.level_manager.registrar_resultado(
-                resultado["puntuacion"]
+                resultado["puntuacion"],
+                resultado["emocion_dominante"]             # NUEVO
+            )
+
+            self.result_dialog.mostrar_emocion(
+                distribucion,
+                resultado["categoria_emocion"] if distribucion else None
             )
 
             self.result_dialog.mostrar_evaluacion_difusa(

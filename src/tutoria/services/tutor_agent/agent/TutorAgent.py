@@ -2,8 +2,8 @@ from langchain.agents import create_agent
 from langchain_groq import ChatGroq
 from langchain_core.messages import AIMessageChunk
 from langgraph.checkpoint.memory import InMemorySaver
-from tutoria.tutor_agent.prompts.TutorPrompt import build_system_prompt
-from tutoria.tutor_agent.ReviewCode import ReviewCode
+from tutoria.services.tutor_agent.prompts.TutorPrompt import build_system_prompt
+from tutoria.services.tutor_agent.ReviewCode import ReviewCode
 from dotenv import load_dotenv
 
 load_dotenv()

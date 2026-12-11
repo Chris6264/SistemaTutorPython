@@ -1,5 +1,5 @@
 from PySide6.QtCore import QThread, Signal
-from tutoria.tutor_agent.agent.TutorAgent import review_code
+from tutoria.services.tutor_agent.agent.TutorAgent import review_code
 
 
 class ReviewWorker(QThread):

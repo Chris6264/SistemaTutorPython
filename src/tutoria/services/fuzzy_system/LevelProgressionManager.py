@@ -6,13 +6,20 @@ class LevelProgressionManager:
     def __init__(self):
         self.nivel_actual = "basico"
         self.puntuaciones = []
+        self.emociones = []          
         self.ejercicios_por_etapa = 2
 
-    def registrar_resultado(self, puntuacion: float) -> dict:
+    def registrar_resultado(self, puntuacion: float, emocion: str | None = None) -> dict:
+        """Registra el resultado de un ejercicio.
+
+        La emoción ya influye en la puntuación (la calcula FuzzyLevelEvaluator);
+        aquí solo se guarda para mostrarla en el veredicto.
+        """
         if not 0 <= puntuacion <= 100:
             raise ValueError("La puntuación debe estar entre 0 y 100.")
 
         self.puntuaciones.append(puntuacion)
+        self.emociones.append(emocion)
 
         if len(self.puntuaciones) < self.ejercicios_por_etapa:
             return {
@@ -21,7 +28,8 @@ class LevelProgressionManager:
                 "ejercicios_completados": len(self.puntuaciones),
                 "decision": None,
                 "promedio": None,
-                "cambio_nivel": False
+                "cambio_nivel": False,
+                "emociones": list(self.emociones),
             }
 
         promedio = sum(self.puntuaciones) / len(self.puntuaciones)
@@ -35,7 +43,9 @@ class LevelProgressionManager:
         elif decision == "bajar":
             self.nivel_actual = self.NIVELES[indice - 1]
 
+        emociones = list(self.emociones)
         self.puntuaciones.clear()
+        self.emociones.clear()
 
         return {
             "evaluacion_completa": True,
@@ -44,7 +54,8 @@ class LevelProgressionManager:
             "ejercicios_completados": 2,
             "decision": decision,
             "promedio": round(promedio, 2),
-            "cambio_nivel": nivel_anterior != self.nivel_actual
+            "cambio_nivel": nivel_anterior != self.nivel_actual,
+            "emociones": emociones,
         }
 
     def _determinar_decision(self, promedio: float) -> str:
