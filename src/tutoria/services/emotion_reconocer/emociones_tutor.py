@@ -1,23 +1,8 @@
-"""Módulo para integrar el reconocimiento de emociones en otra app de Python.
-
-Uso mínimo:
-    from emociones_tutor import MonitorEmocion
-    monitor = MonitorEmocion()
-    monitor.start()                 # abre la cámara en un hilo aparte
-    ...
-    estado = monitor.ultimo()       # {'emocion': 'Felicidad', 'confianza': 0.71, ...}
-    ...
-    print(monitor.resumen())        # porcentaje de tiempo por emoción
-    monitor.stop()
-
-Privacidad: NO guarda imágenes ni video; solo conserva etiquetas y conteos en memoria.
-"""
 import json
 import threading
 import time
 from collections import Counter, deque
 from pathlib import Path
-
 import cv2
 import numpy as np
 import keras
@@ -27,15 +12,13 @@ TRADUCCION = {
     'happy': 'Felicidad', 'neutral': 'Neutro', 'sad': 'Tristeza',
     'surprise': 'Sorpresa',
 }
-NEGATIVAS = {'angry', 'disgust', 'fear', 'sad'}
 
+NEGATIVAS = {'angry', 'disgust', 'fear', 'sad'}
 
 class MonitorEmocion:
     def __init__(self, modelo=None, clases=None,
                  camara=0, intervalo=0.5, suavizado=6, historial_s=300, ancho_preview=320):
-        """intervalo: segundos entre análisis (0.5 = 2 por segundo, ahorra CPU).
-        suavizado: nº de análisis a promediar. historial_s: segundos de historial."""
-        # Por defecto busca los archivos JUNTO a este .py, sin importar desde dónde se ejecute la app
+
         base = Path(__file__).resolve().parent
         self.modelo_path = str(modelo or base / 'modelo_emociones.keras')
         self.clases_path = str(clases or base / 'class_names.json')
@@ -51,13 +34,12 @@ class MonitorEmocion:
         self._lock = threading.Lock()
         self._hilo = None
         self._ultimo = None
-        self._historial = deque()      # (timestamp, clase) solo cuando hay rostro
+        self._historial = deque()     
         self._conteo = Counter()
-        self._frame = None             # último fotograma (RGB, reducido) para la interfaz
-        self._rostro = None            # último rostro detectado (x, y, w, h) en coords. del frame original
+        self._frame = None            
+        self._rostro = None            
         self._escala = 1.0
 
-    # ---------- control ----------
     def start(self, esperar=True, timeout=60):
         """Inicia el análisis. Si esperar=True, bloquea hasta que el modelo y la cámara estén listos."""
         if self._hilo and self._hilo.is_alive():
@@ -80,39 +62,31 @@ class MonitorEmocion:
             self._rostro = None
             self._ultimo = None
 
-    # ---------- consulta ----------
     def ultimo(self):
-        """Último estado: dict con 'emocion', 'clase', 'confianza', 'probs', 't'; o None si no hay rostro."""
         with self._lock:
             return self._ultimo
 
     def resumen(self):
-        """Porcentaje de tiempo (0-1) en cada emoción durante toda la sesión."""
         with self._lock:
             total = sum(self._conteo.values())
             return {TRADUCCION.get(c, c): n / total for c, n in self._conteo.items()} if total else {}
 
     def reiniciar_conteo(self):
-        """Pon a cero el conteo de emociones. Llámalo al EMPEZAR cada ejercicio."""
         with self._lock:
             self._conteo.clear()
             self._historial.clear()
 
     @property
     def muestras(self):
-        """Nº de análisis con rostro desde el último reinicio (2 por segundo con intervalo=0.5)."""
         with self._lock:
             return sum(self._conteo.values())
 
     def distribucion(self):
-        """Proporción (0-1) de cada clase desde el último reinicio, con los nombres de
-        class_names.json (angry, happy, ...). Es lo que recibe FuzzyLevelEvaluator.evaluar()."""
-        with self._lock:
+      with self._lock:
             total = sum(self._conteo.values())
             return {c: n / total for c, n in self._conteo.items()} if total else {}
 
     def proporcion_negativa(self, ventana_s=30):
-        """Proporción de análisis 'negativos' (enojo, disgusto, miedo, tristeza) en los últimos segundos."""
         limite = time.time() - ventana_s
         with self._lock:
             recientes = [c for t, c in self._historial if t >= limite]
@@ -120,12 +94,9 @@ class MonitorEmocion:
 
     @property
     def listo(self):
-        """True cuando el modelo y la cámara ya están listos (o falló; revisa .error)."""
         return self._listo.is_set()
 
     def frame_actual(self):
-        """Para mostrar en una interfaz: (imagen_rgb, rostro) o None si aún no hay imagen.
-        rostro = (x, y, w, h) ya escalado a la imagen devuelta, o None."""
         with self._lock:
             if self._frame is None:
                 return None
@@ -143,7 +114,6 @@ class MonitorEmocion:
             self._frame = rgb
             self._escala = e
 
-    # ---------- hilo de análisis ----------
     def _run(self):
         cap = None
         try:
@@ -167,11 +137,11 @@ class MonitorEmocion:
                 if not ok:
                     time.sleep(0.05)
                     continue
-                frame = cv2.flip(frame, 1)          # vista tipo espejo
+                frame = cv2.flip(frame, 1)          
                 ahora = time.time()
-                self._guardar_preview(frame)        # la interfaz recibe TODOS los frames (fluido)
+                self._guardar_preview(frame)       
                 if ahora - t_ultimo < self.intervalo:
-                    continue                        # pero la IA analiza solo cada 'intervalo'
+                    continue                       
                 t_ultimo = ahora
 
                 gris = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -188,7 +158,7 @@ class MonitorEmocion:
                     self._rostro = (int(x), int(y), int(w), int(h))
                 roi = cv2.resize(gris[y:y + h, x:x + w], (img, img), interpolation=cv2.INTER_AREA)
                 roi = np.stack([roi] * 3, axis=-1).astype('float32')
-                lote = np.stack([roi, roi[:, ::-1]])                 # imagen + espejo
+                lote = np.stack([roi, roi[:, ::-1]])                 
                 prob = modelo(lote, training=False).numpy().mean(axis=0)
 
                 buffer.append(prob)
@@ -208,7 +178,7 @@ class MonitorEmocion:
                     self._historial.append((ahora, clase))
                     while self._historial and self._historial[0][0] < ahora - self.historial_s:
                         self._historial.popleft()
-        except Exception as e:     # que un fallo del monitor no tumbe la app principal
+        except Exception as e:     
             self.error = f"{type(e).__name__}: {e}"
         finally:
             if cap is not None:
@@ -217,7 +187,6 @@ class MonitorEmocion:
 
 
 if __name__ == '__main__':
-    # Prueba rápida: imprime la emoción durante 20 segundos
     m = MonitorEmocion()
     if m.start():
         for _ in range(40):

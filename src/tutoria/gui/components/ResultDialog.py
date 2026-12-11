@@ -1,7 +1,6 @@
 from tutoria.gui.components.CustomButton import CustomButton
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QTextEdit, QVBoxLayout
 
-# Nombres (y emoji) de las clases del modelo de emociones
 EMOCIONES_ES = {
     "angry": "Enojo", "disgust": "Disgusto", "fear": "Miedo",
     "happy": "Felicidad", "neutral": "Neutro", "sad": "Tristeza",
@@ -11,9 +10,8 @@ EMOCIONES_EMOJI = {
     "angry": "😠", "disgust": "🤢", "fear": "😨", "happy": "😄",
     "neutral": "😐", "sad": "😢", "surprise": "😮",
 }
-# Una emoción distinta de la predominante se menciona si ocupó al menos este % del tiempo
-UMBRAL_OTRAS_EMOCIONES = 0.15
 
+UMBRAL_OTRAS_EMOCIONES = 0.15
 
 class ResultDialog(QDialog):
         def __init__(self, problem: str, user_output: str, parent=None):

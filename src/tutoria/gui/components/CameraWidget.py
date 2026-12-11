@@ -1,10 +1,3 @@
-"""Widget de Qt (PySide6): muestra la cámara en vivo y la emoción detectada.
-
-Colócalo en: src/tutoria/gui/components/CameraWidget.py
-Uso:
-    self.camera = CameraWidget()
-    layout.addWidget(self.camera)
-"""
 import cv2
 from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
@@ -18,12 +11,10 @@ TEXTO_CONSENTIMIENTO = (
     "apagarla cuando quieras.\n\n¿Activarla?"
 )
 
-
 class CameraWidget(QWidget):
     def __init__(self, monitor=None, parent=None, fps=15, mostrar_emocion=True,
                  autostart=True, permitir_apagar=True):
-        """autostart: enciende la cámara sola al mostrarse la ventana.
-        permitir_apagar: muestra el botón para apagarla (recomendado por privacidad)."""
+
         super().__init__(parent)
         self.monitor = monitor or MonitorEmocion()
         self._activa = False
@@ -31,7 +22,6 @@ class CameraWidget(QWidget):
         self._arranque_hecho = False
         self._permitir_apagar = permitir_apagar
         self._cfg = QSettings("TutorIA", "TutorIA")
-        # El aviso de privacidad se acepta una sola vez y se recuerda
         self._consentido = self._cfg.value("camara/consentido", False, type=bool)
         self._mostrar_emocion = mostrar_emocion
 
@@ -60,14 +50,12 @@ class CameraWidget(QWidget):
         self.timer.setInterval(int(1000 / fps))
         self.timer.timeout.connect(self._actualizar)
 
-    # ---------- arranque automático ----------
     def showEvent(self, event):
         super().showEvent(event)
         if self._autostart and not self._arranque_hecho:
             self._arranque_hecho = True
             QTimer.singleShot(300, self.iniciar)   # tras mostrarse la ventana
 
-    # ---------- control ----------
     def alternar(self):
         self.detener() if self._activa else self.iniciar()
 
@@ -80,7 +68,7 @@ class CameraWidget(QWidget):
                 return
             self._consentido = True
             self._cfg.setValue("camara/consentido", True)
-        self.monitor.start(esperar=False)      # carga el modelo en segundo plano (no congela la UI)
+        self.monitor.start(esperar=False)     
         self._activa = True
         self.video.setText("Cargando cámara y modelo...")
         self.btn.setText("Apagar cámara")
@@ -95,14 +83,13 @@ class CameraWidget(QWidget):
         self.lbl_emocion.setText("")
         self.btn.setText("Activar cámara")
 
-    # ---------- refresco ----------
     def _actualizar(self):
         if self.monitor.error:
             msg = self.monitor.error
             print("[CameraWidget] Error:", msg)
             self.detener()
             self.video.setText(f"⚠ {msg}")
-            self.btn.setVisible(True)              # permite reintentar
+            self.btn.setVisible(True)            
             return
         if not self.monitor.listo:
             return
