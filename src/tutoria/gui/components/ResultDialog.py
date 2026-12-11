@@ -1,6 +1,20 @@
 from tutoria.gui.components.CustomButton import CustomButton
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QTextEdit, QVBoxLayout
 
+# Nombres (y emoji) de las clases del modelo de emociones
+EMOCIONES_ES = {
+    "angry": "Enojo", "disgust": "Disgusto", "fear": "Miedo",
+    "happy": "Felicidad", "neutral": "Neutro", "sad": "Tristeza",
+    "surprise": "Sorpresa",
+}
+EMOCIONES_EMOJI = {
+    "angry": "😠", "disgust": "🤢", "fear": "😨", "happy": "😄",
+    "neutral": "😐", "sad": "😢", "surprise": "😮",
+}
+# Una emoción distinta de la predominante se menciona si ocupó al menos este % del tiempo
+UMBRAL_OTRAS_EMOCIONES = 0.15
+
+
 class ResultDialog(QDialog):
         def __init__(self, problem: str, user_output: str, parent=None):
             super().__init__(parent)
@@ -55,8 +69,8 @@ class ResultDialog(QDialog):
             self.salida_esperada.setPlainText("No disponible")
             self.veredicto.setPlainText(f"No se pudo obtener la revisión: {e}")
 
-        
-   
+
+
         def mostrar_estadisticas(self, tiempo: str, errores: int, ayudas: int):
             markdown = self.veredicto.toMarkdown()
 
@@ -70,7 +84,48 @@ class ResultDialog(QDialog):
 
             self.veredicto.setMarkdown(markdown)
 
-                
+        @staticmethod
+        def _nombre_emocion(clase: str) -> str:
+            clave = clase.lower()
+            return f"{EMOCIONES_EMOJI.get(clave, '')} {EMOCIONES_ES.get(clave, clase)}".strip()
+
+        def mostrar_emocion(self, distribucion: dict | None, categoria: str | None = None):
+            """Muestra la emoción predominante durante el ejercicio.
+
+            distribucion: {"neutral": 0.7, "angry": 0.3, ...} (monitor.distribucion()),
+                          o None / {} si no hubo datos (cámara apagada o sin rostro).
+            categoria:    "negativa" | "neutra" | "positiva" (resultado["categoria_emocion"]).
+            """
+            markdown = self.veredicto.toMarkdown()
+            markdown += "\n\n### Emoción durante el ejercicio\n\n"
+
+            if not distribucion:
+                markdown += (
+                    "No disponible (cámara apagada o rostro no detectado "
+                    "el tiempo suficiente).\n"
+                )
+            else:
+                ordenadas = sorted(distribucion.items(), key=lambda kv: kv[1], reverse=True)
+                clase, proporcion = ordenadas[0]
+
+                markdown += (
+                    f"- **Emoción predominante:** {self._nombre_emocion(clase)} "
+                    f"({proporcion * 100:.0f} % del tiempo)\n"
+                )
+                if categoria:
+                    markdown += f"- **Tendencia general:** {categoria}\n"
+
+                otras = [
+                    f"{self._nombre_emocion(c)} ({p * 100:.0f} %)"
+                    for c, p in ordenadas[1:]
+                    if p >= UMBRAL_OTRAS_EMOCIONES
+                ]
+                if otras:
+                    markdown += f"- **También se detectó:** {', '.join(otras)}\n"
+
+            self.veredicto.setMarkdown(markdown)
+
+
         def mostrar_evaluacion_difusa(self, puntuacion: float):
                 markdown = self.veredicto.toMarkdown()
 
@@ -107,7 +162,7 @@ class ResultDialog(QDialog):
             else:
                 event.ignore()
 
-                
+
         def mostrar_resultado_nivel(
             self,
             promedio: float,
